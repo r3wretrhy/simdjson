@@ -552,6 +552,18 @@ namespace json_path_tests {
         // A quoted key needs its closing quote and the ] right after it.
         ASSERT_ERROR(doc.at_path("$['a']['b").get(value), INVALID_JSON_POINTER);
         ASSERT_ERROR(doc.at_path("$['a'x]").get(value), INVALID_JSON_POINTER);
+        // Characters directly following ']' without '.' or '[' are invalid.
+        {
+            auto trailing_json = R"({"abar":42,"0x":7,"items":{"0x":9}})"_padded;
+            ondemand::document tdoc;
+            ASSERT_SUCCESS(parser.iterate(trailing_json).get(tdoc));
+            ASSERT_ERROR(tdoc.at_path("$['a']bar").get(value), INVALID_JSON_POINTER);
+            ASSERT_ERROR(tdoc.at_path(R"($["a"]bar)").get(value), INVALID_JSON_POINTER);
+            ASSERT_ERROR(tdoc.at_path("$[a]bar").get(value), INVALID_JSON_POINTER);
+            ASSERT_ERROR(tdoc.at_path("$[0]x").get(value), INVALID_JSON_POINTER);
+            ASSERT_ERROR(tdoc.at_path("$.items[0]x").get(value), INVALID_JSON_POINTER);
+            ASSERT_ERROR(tdoc.at_path("$['a']]").get(value), INVALID_JSON_POINTER);
+        }
         TEST_SUCCEED();
     }
 

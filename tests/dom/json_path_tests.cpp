@@ -619,6 +619,20 @@ bool quoted_key_in_at_path() {
   ASSERT_EQUAL(doc.at_path("$['a']['b").error(), INVALID_JSON_POINTER);
   ASSERT_EQUAL(doc.at_path("$['a'").error(), INVALID_JSON_POINTER);
   ASSERT_EQUAL(doc.at_path("$['a'x]").error(), INVALID_JSON_POINTER);
+  // Characters directly following ']' without '.' or '[' are invalid instead
+  // of being concatenated onto the bracketed key or index.
+  {
+    auto trailing_json = R"({"abar":42,"0x":7,"items":{"0x":9}})"_padded;
+    dom::parser tparser;
+    dom::element tdoc;
+    ASSERT_SUCCESS(tparser.parse(trailing_json).get(tdoc));
+    ASSERT_EQUAL(tdoc.at_path("$['a']bar").error(), INVALID_JSON_POINTER);
+    ASSERT_EQUAL(tdoc.at_path(R"($["a"]bar)").error(), INVALID_JSON_POINTER);
+    ASSERT_EQUAL(tdoc.at_path("$[a]bar").error(), INVALID_JSON_POINTER);
+    ASSERT_EQUAL(tdoc.at_path("$[0]x").error(), INVALID_JSON_POINTER);
+    ASSERT_EQUAL(tdoc.at_path("$.items[0]x").error(), INVALID_JSON_POINTER);
+    ASSERT_EQUAL(tdoc.at_path("$['a']]").error(), INVALID_JSON_POINTER);
+  }
   // An unquoted bracket key is still the key as written.
   ASSERT_SUCCESS(doc.at_path("$[a][b]").get(value));
   ASSERT_EQUAL(value, 1);
